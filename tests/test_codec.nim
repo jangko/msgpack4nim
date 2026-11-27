@@ -100,7 +100,35 @@ proc unpack_type*(s: Stream, v: var Guid) =
   let L = s.unpack_bin()
   v = Guid(s.readExactStr(L))
 
+type SelectedChocos = object
+  values: seq[Choco]
+
+proc len(val: SelectedChocos): int = val.values.len
+
+iterator items(val: SelectedChocos): Choco =
+  for item in val.values:
+    if item.a > 0:
+      yield item
+
 suite "msgpack encoder-decoder":
+  test "pack_items_imp accepts distinct arrays and sequences":
+    type
+      Numbers = distinct array[2, int]
+      MoreNumbers = distinct seq[int]
+    let s = MsgStream.init()
+    s.pack_items_imp(Numbers([1, 2]))
+    s.pack_items_imp(MoreNumbers(@[3, 4]))
+    check s.data == pack([1, 2]) & pack(@[3, 4])
+
+  test "pack_items_imp counts the items an iterable yields":
+    let keep = Choco(a: 1, b: 2)
+    let selected = SelectedChocos(values: @[Choco(), keep])
+    let actual = MsgStream.init(encodingMode = MSGPACK_OBJ_TO_MAP)
+    let expected = MsgStream.init(encodingMode = MSGPACK_OBJ_TO_MAP)
+    actual.pack_items_imp(selected)
+    expected.pack(@[keep])
+    check actual.data == expected.data
+
   test "ordinal 8 bit":
     var
       s = MsgStream.init()

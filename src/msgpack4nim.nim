@@ -631,13 +631,14 @@ proc pack_type*[Stream, T](s: Stream, val: set[T]) =
 
 proc pack_items_imp*[Stream, T](s: Stream, val: T) {.inline.} =
   mixin pack_type
-  when compiles(val.len):
-    let count = val.len
-    s.pack_array(count)
-    for i in items(val):
+  when distinctBase(T) is array or distinctBase(T) is seq:
+    s.pack_array(distinctBase(val).len)
+    for i in items(distinctBase(val)):
       undistinct_pack(s, pack_type, i)
   else:
-    var ss = MsgStream.init(sizeof(T))
+    let ss = MsgStream.init(sizeof(T))
+    when Stream is MsgStream:
+      ss.setEncodingMode(s.getEncodingMode())
     var count = 0
     for i in items(val):
       undistinct_pack(ss, pack, i)
